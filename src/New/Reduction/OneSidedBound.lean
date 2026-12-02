@@ -184,26 +184,26 @@ lemma primeRemainder_sub_primeRemainder_floor_le {d : ℕ} [Fact d.Prime] {q : �
     _ ≤ 13 * (1 / (y / 2)) := by gcongr; linarith [Nat.self_sub_floor_lt_one y]
     _ = 26 / y := by field
 
-/-- For `y ≥ 2` and `t ≥ -1`, the power at the floor satisfies `⌊y⌋ ^ t ≤ 2 y ^ t`. -/
-lemma natFloor_rpow_le_two_mul_rpow {y t : ℝ} (hy : 2 ≤ y) (ht : -1 ≤ t) :
+/-- For `y ≥ 2` and `-1 ≤ t ≤ 0` we have `⌊y⌋ ^ t ≤ 2 y ^ t`, since `y / 2 ≤ ⌊y⌋`. -/
+lemma natFloor_rpow_le_two_mul_rpow {y t : ℝ} (hy : 2 ≤ y) (ht_ge : -1 ≤ t) (ht_le : t ≤ 0) :
     (⌊y⌋₊ : ℝ) ^ t ≤ 2 * y ^ t := by
   have hy_pos : 0 < y := two_pos.trans_le hy
-  have h_half := Nat.div_two_lt_floor (one_le_two.trans hy)
-  have h_floor_pos : 0 < (⌊y⌋₊ : ℝ) := (half_pos hy_pos).trans h_half
-  -- Multiply by the floor so that the exponent `t + 1` is nonnegative.
-  refine le_of_mul_le_mul_right ?_ h_floor_pos
-  calc (⌊y⌋₊ : ℝ) ^ t * ⌊y⌋₊ = (⌊y⌋₊ : ℝ) ^ (t + 1) := (rpow_add_one h_floor_pos.ne' t).symm
-    _ ≤ y ^ (t + 1) := rpow_le_rpow h_floor_pos.le (Nat.floor_le hy_pos.le) (by linarith)
-    _ = y ^ t * y := rpow_add_one hy_pos.ne' t
-    _ ≤ y ^ t * (2 * ⌊y⌋₊) := mul_le_mul_of_nonneg_left (by linarith) (rpow_nonneg hy_pos.le t)
-    _ = (2 * y ^ t) * ⌊y⌋₊ := by ring
+  calc (⌊y⌋₊ : ℝ) ^ t ≤ (y / 2) ^ t :=
+    rpow_le_rpow_of_nonpos (half_pos hy_pos) (Nat.div_two_lt_floor (one_le_two.trans hy)).le ht_le
+    _ = y ^ t / 2 ^ t := div_rpow hy_pos.le zero_le_two t
+    _ ≤ y ^ t / 2 ^ (-1 : ℝ) := by
+        gcongr
+        exact one_le_two
+    _ = 2 * y ^ t := by
+        rw [rpow_neg_one]
+        field
 
 /-- For prime `d` and positive `q`, write `R = primeRemainder d q`. If `R(n) ≤ C n ^ t` for
-all sufficiently large integers `n`, with `C ≥ 0` and `t ≥ -1`, then
+all sufficiently large integers `n`, with `C ≥ 0` and `-1 ≤ t ≤ 0`, then
 `R(y) ≤ (2 C + 26) y ^ t` for all sufficiently large real `y`. -/
 lemma eventually_primeRemainder_le_of_natCast {d q : ℕ} [Fact d.Prime] [NeZero q] {C t : ℝ}
     (h_nat : ∀ᶠ n : ℕ in atTop, primeRemainder d q n ≤ C * (n : ℝ) ^ t)
-    (hC : 0 ≤ C) (ht : -1 ≤ t) :
+    (hC : 0 ≤ C) (ht_ge : -1 ≤ t) (ht_le : t ≤ 0) :
     ∀ᶠ y : ℝ in atTop, primeRemainder d q y ≤ (2 * C + 26) * y ^ t := by
   filter_upwards [tendsto_nat_floor_atTop.eventually h_nat, eventually_ge_atTop 2] with y h_floor hy
   have hy_one : 1 ≤ y := one_le_two.trans hy
@@ -212,7 +212,8 @@ lemma eventually_primeRemainder_le_of_natCast {d q : ℕ} [Fact d.Prime] [NeZero
         sub_le_iff_le_add'.1 (primeRemainder_sub_primeRemainder_floor_le hy)
     _ ≤ C * (⌊y⌋₊ : ℝ) ^ t + 26 * y ^ (-1 : ℝ) := by grw [h_floor, rpow_neg_one, div_eq_mul_inv]
     _ ≤ C * (2 * y ^ t) + 26 * y ^ t := by
-        grw [natFloor_rpow_le_two_mul_rpow hy ht, rpow_le_rpow_of_exponent_le hy_one ht]
+        grw [natFloor_rpow_le_two_mul_rpow hy ht_ge ht_le,
+          rpow_le_rpow_of_exponent_le hy_one ht_ge]
     _ = (2 * C + 26) * y ^ t := by ring
 
 /-- If `q₀ > 0` is even and `d ≡ q₀ / 2 - 1` modulo `q₀`, then `q₀` divides `2 (d + 1)` but not
@@ -243,7 +244,7 @@ theorem eventually_primeRemainder_le_mul_rpow {q₀ : ℕ} [NeZero q₀] (hq₀ 
   have h_integer_bound : ∀ᶠ n : ℕ in atTop, primeRemainder d q₀ n ≤ C * (n : ℝ) ^ t :=
     eventually_primeRemainder_natCast_le P hδ hδ_lt
   have h_real_bound := eventually_primeRemainder_le_of_natCast h_integer_bound (by positivity)
-    (by linarith : -1 ≤ t)
+    (by linarith : -1 ≤ t) (by linarith : t ≤ 0)
   filter_upwards [h_real_bound, eventually_ge_atTop 1] with y hy_bound hy_one
   calc primeRemainder d q₀ y ≤ (2 * C + 26) * y ^ t := hy_bound
     _ = (128 * q₀.totient + 32) * y ^ t := by dsimp [C]; ring
